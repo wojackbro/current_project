@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta
+            name="description"
+            content="ISEQL Event Model Builder — Visual graphical interface for defining interval event models and auto-generating ISEQL regex queries with database execution."
+        />
+        <title>ISEQL Event Model Builder</title>
+        <link rel="stylesheet" href="styles.css" />
+        <link
+            rel="icon"
+            href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⧫</text></svg>"
+        />
+    </head>
+    <body>
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-inner">
+                <div class="header-brand">
+                    <div class="header-logo">E</div>
+                    <div>
+                        <div class="header-title">
+                            ISEQL Event Model Builder
+                        </div>
+                        <div class="header-subtitle">
+                            Interval Sequence Query Language — Visual Event
+                            Pattern Design
+                        </div>
+                    </div>
+                </div>
+                <div class="header-meta">
+                    <span class="header-link">ISEQL Workbench</span>
+                    <span id="apiStatus" class="api-badge">Connecting…</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="app-container">
+            <!-- Tab Navigation -->
+            <nav class="main-tabs" aria-label="Main navigation">
+                <button
+                    class="tab-btn active"
+                    data-tab="builder"
+                    id="tab-btn-builder"
+                >
+                    <span class="tab-icon">⬡</span>Builder
+                </button>
+                <button class="tab-btn" data-tab="query" id="tab-btn-query">
+                    <span class="tab-icon">▸</span>Query Console
+                </button>
+                <button
+                    class="tab-btn"
+                    data-tab="timeline"
+                    id="tab-btn-timeline"
+                >
+                    <span class="tab-icon">━</span>Timeline
+                </button>
+                <button class="tab-btn" data-tab="data" id="tab-btn-data">
+                    <span class="tab-icon">◉</span>Data
+                </button>
+                <button class="tab-btn" data-tab="help" id="tab-btn-help">
+                    <span class="tab-icon">?</span>Operators
+                </button>
+            </nav>
+
+            <!-- ══════════════════════════════════════════
+             TAB: EVENT MODEL BUILDER (Primary)
+             ══════════════════════════════════════════ -->
+            <section
+                id="tab-builder"
+                class="tab-panel active"
+                aria-label="Event Model Builder"
+            >
+                <div class="builder-layout">
+                    <!-- Sidebar: palette of events + operators -->
+                    <aside class="builder-sidebar glass-panel">
+                        <div class="sidebar-section">
+                            <div class="sidebar-section-title">Event Nodes</div>
+                            <div class="event-palette" id="eventPalette">
+                                <button
+                                    class="palette-item type-event"
+                                    data-action="add-event"
+                                    id="addCustomEvent"
+                                >
+                                    <span class="palette-dot"></span>
+                                    + Add Event Node
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="sidebar-section">
+                            <div class="sidebar-section-title">
+                                ISEQL Operators
+                            </div>
+                            <div class="operator-list" id="operatorList">
+                                <button class="op-chip" data-op="SP" id="op-sp">
+                                    <span>SP</span>
+                                    <span class="op-chip-desc"
+                                        >Start Preceding</span
+                                    >
+                                </button>
+                                <button class="op-chip" data-op="EF" id="op-ef">
+                                    <span>EF</span>
+                                    <span class="op-chip-desc"
+                                        >End Following</span
+                                    >
+                                </button>
+                                <button
+                                    class="op-chip"
+                                    data-op="Bef"
+                                    id="op-bef"
+                                >
+                                    <span>Bef</span>
+                                    <span class="op-chip-desc"
+                                        >Before / Meets</span
+                                    >
+                                </button>
+                                <button
+                                    class="op-chip"
+                                    data-op="LOJ"
+                                    id="op-loj"
+                                >
+                                    <span>LOJ</span>
+                                    <span class="op-chip-desc"
+                                        >Left Overlap</span
+                                    >
+                                </button>
+                                <button class="op-chip" data-op="DJ" id="op-dj">
+                                    <span>DJ</span>
+                                    <span class="op-chip-desc">During</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="sidebar-section">
+                            <div class="sidebar-section-title">Templates</div>
+                            <div class="event-palette" id="templatePalette">
+                                <button
+                                    class="palette-item"
+                                    data-template="containment"
+                                    id="tpl-containment"
+                                >
+                                    <span
+                                        class="palette-dot"
+                                        style="background: var(--accent-orange)"
+                                    ></span>
+                                    Containment
+                                </button>
+                                <button
+                                    class="palette-item"
+                                    data-template="meets"
+                                    id="tpl-meets"
+                                >
+                                    <span
+                                        class="palette-dot"
+                                        style="background: var(--accent-pink)"
+                                    ></span>
+                                    c → d Meets
+                                </button>
+                                <button
+                                    class="palette-item"
+                                    data-template="sequence"
+                                    id="tpl-sequence"
+                                >
+                                    <span
+                                        class="palette-dot"
+                                        style="background: var(--accent-green)"
+                                    ></span>
+                                    a → b → q → r
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="sidebar-section">
+                            <div class="sidebar-section-title">Actions</div>
+                            <button
+                                class="btn btn-secondary btn-sm"
+                                id="clearCanvas"
+                                style="width: 100%"
+                            >
+                                Clear Canvas
+                            </button>
+                        </div>
+                    </aside>
+
+                    <!-- Canvas -->
+                    <div class="builder-canvas-wrap" id="builderCanvasWrap">
+                        <div class="canvas-toolbar">
+                            <button
+                                class="canvas-tool-btn"
+                                id="toolSelect"
+                                title="Select / Move"
+                            >
+                                ↖
+                            </button>
+                            <button
+                                class="canvas-tool-btn"
+                                id="toolConnect"
+                                title="Connect Events"
+                            >
+                                ⟶
+                            </button>
+                            <button
+                                class="canvas-tool-btn"
+                                id="toolDelete"
+                                title="Delete Selected"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <div class="canvas-status" id="canvasStatus"></div>
+                        <svg
+                            class="builder-canvas"
+                            id="builderCanvas"
+                            xmlns="http://www.w3.org/2000/svg"
+                        >
+                            <defs>
+                                <marker
+                                    id="arrowhead"
+                                    markerWidth="10"
+                                    markerHeight="7"
+                                    refX="10"
+                                    refY="3.5"
+                                    orient="auto"
+                                >
+                                    <polygon
+                                        points="0 0, 10 3.5, 0 7"
+                                        fill="#8b5cf6"
+                                        opacity="0.7"
+                                    />
+                                </marker>
+                                <pattern
+                                    id="grid"
+                                    width="20"
+                                    height="20"
+                                    patternUnits="userSpaceOnUse"
+                                >
+                                    <path
+                                        d="M 20 0 L 0 0 0 20"
+                                        fill="none"
+                                        stroke="rgba(255,255,255,0.025)"
+                                        stroke-width="0.5"
+                                    />
+                                </pattern>
+                            </defs>
+                            <rect
+                                width="100%"
+                                height="100%"
+                                fill="url(#grid)"
+                                class="canvas-bg"
+                            />
+                        </svg>
+                        <div class="canvas-empty-state" id="canvasEmpty">
+                            <div class="empty-icon">⬡</div>
+                            <div class="empty-text">
+                                Click <strong>"+ Add Event Node"</strong> (or press <strong>N</strong>) to
+                                create events<br />
+                                then select an operator and connect them<br />
+                                <small>Double-click any node to rename it.</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Generated query output -->
+                    <div class="builder-output glass-panel" id="builderOutput">
+                        <div class="panel-title">
+                            <span class="icon">⚡</span> Generated ISEQL Query
+                        </div>
+                        <div class="query-output-bar">
+                            <div
+                                class="query-output-display"
+                                id="generatedQuery"
+                            ></div>
+                            <button
+                                class="btn btn-primary btn-sm"
+                                id="executeGenerated"
+                                disabled
+                            >
+                                Execute
+                            </button>
+                            <button
+                                class="btn btn-secondary btn-sm"
+                                id="copyQuery"
+                                title="Copy to clipboard"
+                            >
+                                📋
+                            </button>
+                        </div>
+                        <div
+                            class="sql-toggle-area"
+                            style="
+                                margin-top: 14px;
+                                border-top: 1px solid var(--border-subtle);
+                                padding-top: 14px;
+                            "
+                        >
+                            <button
+                                class="btn btn-secondary btn-sm"
+                                id="toggleSqlBuilderBtn"
+                            >
+                                Show Equivalent SQL
+                            </button>
+                            <div
+                                id="sqlBuilderPanel"
+                                style="display: none; margin-top: 10px"
+                            >
+                                <pre
+                                    id="sqlBuilderDisplay"
+                                    class="sql-pre"
+                                    style="
+                                        padding: 12px;
+                                        background: var(--bg-surface);
+                                        border: 1px solid var(--border-subtle);
+                                        border-radius: var(--radius-md);
+                                        font-family: var(--font-mono);
+                                        font-size: 13px;
+                                        color: var(--accent-cyan);
+                                        overflow-x: auto;
+                                        max-height: 200px;
+                                        text-align: left;
+                                    "
+                                ></pre>
+                                <div
+                                    style="
+                                        margin-top: 8px;
+                                        display: flex;
+                                        gap: 8px;
+                                    "
+                                >
+                                    <button
+                                        class="btn btn-primary btn-sm"
+                                        id="executeSqlBuilderBtn"
+                                    >
+                                        Execute SQL
+                                    </button>
+                                    <button
+                                        class="btn btn-secondary btn-sm"
+                                        id="copySqlBuilderBtn"
+                                    >
+                                        📋 Copy SQL
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ══════════════════════════════════════════
+             TAB: QUERY CONSOLE
+             ══════════════════════════════════════════ -->
+            <section
+                id="tab-query"
+                class="tab-panel"
+                aria-label="Query Console"
+            >
+                <div class="query-section">
+                    <div class="glass-panel">
+                        <div class="panel-title">
+                            <span class="icon">▸</span> ISEQL Query
+                        </div>
+                        <div class="query-input-wrap">
+                            <input
+                                type="text"
+                                id="iseqlQueryInput"
+                                class="query-input"
+                                placeholder="a DJ b"
+                                value="a DJ b"
+                                spellcheck="false"
+                                autocomplete="off"
+                            />
+                            <button id="runQueryBtn" class="btn btn-primary">
+                                Run Query
+                            </button>
+                        </div>
+                        <div class="examples-bar" style="margin-top: 14px">
+                            <span class="label">Examples:</span>
+                            <div id="exampleChips" class="examples-bar"></div>
+                        </div>
+                    </div>
+
+                    <div class="result-panel glass-panel" id="resultPanel">
+                        <div class="panel-title">
+                            <span class="icon">≡</span> Result
+                        </div>
+                        <div class="result-notation" id="queryNotation"></div>
+                        <p class="result-explanation" id="queryExplanation"></p>
+
+                        <div
+                            class="sql-toggle-area"
+                            style="
+                                margin-bottom: 16px;
+                                border-bottom: 1px solid var(--border-subtle);
+                                padding-bottom: 16px;
+                            "
+                        >
+                            <button
+                                class="btn btn-secondary btn-sm"
+                                id="toggleSqlQueryBtn"
+                            >
+                                Show Equivalent SQL
+                            </button>
+                            <div
+                                id="sqlQueryPanel"
+                                style="display: none; margin-top: 10px"
+                            >
+                                <pre
+                                    id="sqlQueryDisplay"
+                                    class="sql-pre"
+                                    style="
+                                        padding: 12px;
+                                        background: var(--bg-surface);
+                                        border: 1px solid var(--border-subtle);
+                                        border-radius: var(--radius-md);
+                                        font-family: var(--font-mono);
+                                        font-size: 13px;
+                                        color: var(--accent-cyan);
+                                        overflow-x: auto;
+                                        max-height: 200px;
+                                        text-align: left;
+                                    "
+                                ></pre>
+                                <div
+                                    style="
+                                        margin-top: 8px;
+                                        display: flex;
+                                        gap: 8px;
+                                    "
+                                >
+                                    <button
+                                        class="btn btn-primary btn-sm"
+                                        id="executeSqlQueryBtn"
+                                    >
+                                        Execute SQL
+                                    </button>
+                                    <button
+                                        class="btn btn-secondary btn-sm"
+                                        id="copySqlQueryBtn"
+                                    >
+                                        📋 Copy SQL
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-container" id="pairsTableWrap">
+                            <table id="pairsTable">
+                                <thead>
+                                    <tr>
+                                        <th>Pair</th>
+                                        <th>Left</th>
+                                        <th>Right</th>
+                                        <th>Ts → Te</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ══════════════════════════════════════════
+             TAB: TIMELINE
+             ══════════════════════════════════════════ -->
+            <section
+                id="tab-timeline"
+                class="tab-panel"
+                aria-label="Timeline Visualization"
+            >
+                <div class="glass-panel">
+                    <div class="panel-title">
+                        <span class="icon">━</span> Interval Timeline
+                    </div>
+                    <div class="timeline-controls">
+                        <button
+                            id="refreshTimeline"
+                            class="btn btn-secondary btn-sm"
+                        >
+                            Refresh
+                        </button>
+                    </div>
+                    <div class="timeline-svg-wrap" id="timelineSvgWrap">
+                        <svg
+                            id="timelineSvg"
+                            class="timeline-svg"
+                            viewBox="0 0 900 340"
+                            preserveAspectRatio="xMidYMid meet"
+                        ></svg>
+                        <div
+                            class="timeline-tooltip"
+                            id="timelineTooltip"
+                        ></div>
+                    </div>
+                    <p class="timeline-hint">
+                        Single normalized event stream. The x-axis is shown as natural offsets from the first event time.
+                        <span style="color: var(--accent-green)">■</span>
+                        Highlighted intervals come from the last executed query.
+                    </p>
+                </div>
+            </section>
+
+            <!-- ══════════════════════════════════════════
+             TAB: DATA & CRUD
+             ══════════════════════════════════════════ -->
+            <section
+                id="tab-data"
+                class="tab-panel"
+                aria-label="Data Management"
+            >
+                <div class="data-layout">
+                    <div class="data-list-section glass-panel">
+                        <div class="panel-title">
+                            <span class="icon">◉</span> Intervals in Database
+                        </div>
+
+                        <div class="table-container scrollable">
+                            <table id="intervalsTable">
+                                <thead>
+                                    <tr>
+                                        <th>Event</th>
+                                        <th>Start</th>
+                                        <th>End</th>
+                                        <th>Name</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div style="margin-top: 14px">
+                            <button
+                                id="resetDemo"
+                                class="btn btn-danger btn-sm"
+                            >
+                                Reset Event Demo Data
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="data-form-section glass-panel">
+                        <div class="panel-title">
+                            <span class="icon">+</span> Add Interval
+                        </div>
+                        <form id="addIntervalForm" class="add-form">
+                            <div class="form-field">
+                                <label for="fieldPred">Event</label>
+                                <input
+                                    id="fieldPred"
+                                    name="pred"
+                                    placeholder="a"
+                                />
+                            </div>
+                            <div class="form-field">
+                                <label for="fieldTsStart">Start (Ts)</label>
+                                <input
+                                    id="fieldTsStart"
+                                    name="ts_start"
+                                    required
+                                    placeholder="0"
+                                />
+                            </div>
+                            <div class="form-field">
+                                <label for="fieldTsEnd">End (Te)</label>
+                                <input
+                                    id="fieldTsEnd"
+                                    name="ts_end"
+                                    required
+                                    placeholder="5"
+                                />
+                            </div>
+                            <div class="form-field">
+                                <label for="fieldName">Name</label>
+                                <input
+                                    id="fieldName"
+                                    name="name"
+                                    placeholder="Abid"
+                                />
+                            </div>
+
+                            <button
+                                type="submit"
+                                class="btn btn-primary"
+                                id="insertBtn"
+                                style="width: 100%"
+                            >
+                                Insert into Database
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ══════════════════════════════════════════
+             TAB: OPERATORS HELP
+             ══════════════════════════════════════════ -->
+            <section
+                id="tab-help"
+                class="tab-panel"
+                aria-label="Operators Reference"
+            >
+                <div class="help-grid">
+                    <article class="help-card">
+                        <h3>Query Syntax</h3>
+                        <pre class="help-code">
+a DJ b
+a DJ (δ : 4, ε : 2) b
+a Bef (δ : 0) b
+c Meets d
+e Equals f
+g Starts h
+k Overlaps l
+m During n
+a · SP(δ:5) · b
+
+Builder creates these queries automatically.</pre
+                        >
+                        <p>
+                            Simple model: every row is one event interval in a
+                            single stream. <code>label</code> and
+                            <code>pred</code> are intentionally the same event
+                            name, e.g. <code>a</code>, <code>b</code>, …
+                            <code>z</code>. Numeric times are shown as natural
+                            offsets on the timeline.
+                        </p>
+                    </article>
+
+                    <article class="help-card">
+                        <h3>Operators</h3>
+                        <ul class="op-list">
+                            <li><strong>Exact Allen</strong> — Before, Meets, Equals, Starts, Finishes, Overlaps, During</li>
+                            <li><strong>Inverse Allen</strong> — After, MetBy, Contains, StartedBy, FinishedBy, OverlappedBy</li>
+                            <li><strong>SP</strong> — Start Preceding: r starts ≤ s starts, s starts &lt; r ends; δ bounds start gap</li>
+                            <li><strong>EF</strong> — End Following: r starts &lt; s ends ≤ r ends; ε bounds end gap</li>
+                            <li><strong>Bef</strong> — Parameterized before: r ends ≤ s starts; δ bounds gap, δ:0 means MEETS</li>
+                            <li><strong>LOJ</strong> — Parameterized left overlap; δ bounds start gap, ε bounds end gap</li>
+                            <li><strong>DJ</strong> — Parameterized during; δ bounds left slack, ε bounds right slack</li>
+                        </ul>
+                    </article>
+
+                    <article class="help-card">
+                        <h3>Parameters</h3>
+                        <p>
+                            ζ, η ∈ {<, ≤} — comparison operators for start/end
+                            bounds.<br />
+                            δ ≥ 0 — left/start/before gap bound (default: ∞).<br />
+                            ε ≥ 0 — right/end gap bound for EF, LOJ, and DJ (default: ∞).<br />
+                            ρ ≥ 0 — robustness/tolerance (default: 0).
+                        </p>
+                        <p style="margin-top: 8px">
+                            Example: <code>DJ(δ:4, ε:2)</code> means r is inside s,
+                            r may start at most 4 units after s starts, and r
+                            may end at most 2 units before s ends.
+                        </p>
+                    </article>
+
+                    <article class="help-card">
+                        <h3>Expected Demo Results</h3>
+                        <ul class="op-list">
+                            <li><code>a DJ b</code> → event <code>a</code> intervals contained in event <code>b</code> intervals</li>
+                            <li><code>a DJ (δ : 4) b</code> → same, but bounded by start slack</li>
+                            <li><code>a DJ (δ : 4, ε : 0) b</code> → demonstrates the ε end-gap filter</li>
+                            <li><code>a Bef (δ : 0) b</code> → MEETS-style pairs</li>
+                            <li><code>c Meets d</code>, <code>e Equals f</code>, <code>k Overlaps l</code>, <code>m During n</code> test exact Allen relations</li>
+                        </ul>
+                    </article>
+                </div>
+            </section>
+        </main>
+
+        <!-- Toast container -->
+        <div class="toast-container" id="toastContainer"></div>
+
+        <!-- Scripts -->
+        <script src="event-model-builder.js"></script>
+        <script src="app.js"></script>
+    </body>
+</html>
