@@ -26,7 +26,7 @@ Author details used in the report and notebook: **Abid Hossain, Matricola
   `log_strategy`).
 - `experiments.py` — strategy definitions and parallel experiment runner used
   by the notebook (`python experiments.py` runs the same suite from the CLI).
-- `report/REPORT.pdf` — final 19-page PDF report, compiled from LaTeX sources
+- `report/REPORT.pdf` — final 20-page PDF report, compiled from LaTeX sources
   (`report/main.tex`, `report/sections/*.tex`, `report/refs.bib`); the five
   vector figures in `figures/*.pdf` are regenerated from `results/*.json` by
   `report/make_figures.py`.

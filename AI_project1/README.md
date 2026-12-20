@@ -12,7 +12,7 @@ depth cut `L`, a width cut `K`, and an experimented strategy `[L(t), K(t)]`.
 | Item | File |
 |---|---|
 | Experimentation notebook (executed) | `experiment.ipynb` |
-| Complete PDF report (19 pages) | `report/REPORT.pdf` (LaTeX source: `report/main.tex`, `report/sections/`, `report/refs.bib`) |
+| Complete PDF report (20 pages) | `report/REPORT.pdf` (LaTeX source: `report/main.tex`, `report/sections/`, `report/refs.bib`) |
 | AI-assistant chat record | `AI_CHAT_LOG.md`, `chat_transcript.txt` |
 | Source code | `othello.py`, `model.py`, `minmax.py`, `training.py`, `experiments.py`, `run_selfplay.py` |
 | Raw results (JSON) and model weights | `results/*.json`, `results/models/*.pt` |

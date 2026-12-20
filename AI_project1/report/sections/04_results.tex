@@ -76,7 +76,18 @@ Linear ramp & 58 & 45 & 48 & 57 & 67 & 72 & 63 & 47 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[htbp]
+Figure~\ref{fig:summary} shows the fresh final score and the best training score against
+the heuristic for every strategy, with the untrained baseline and the 50\% line.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{summary_scores.pdf}
+\caption{Fresh final score and best training score against the positional heuristic for
+every strategy, with the untrained baseline (33\%) and the 50\% line.}
+\label{fig:summary}
+\end{figure}
+
+\begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{learning_curves.pdf}
 \caption{Score against the fixed positional heuristic during training ($L=3$, $K=6$,
@@ -130,7 +141,7 @@ draws 5\% and White wins 42\%. The average game length is 31.87 plies, with a ra
 31.4 to 32.0 across iterations. A slight Black advantage is expected on $6\times6$ Othello
 and is similar for all strategies.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{proposed_diagnostics.pdf}
 \caption{Diagnostics of the proposed step-curriculum run. Top left: training MSE loss
@@ -189,13 +200,3 @@ The full board trace is in Section 8 of the notebook. The game is a normal, lega
 $6\times6$ Othello game that runs to a full board, like the random games used to check the
 engine. The learned evaluator only orders and chooses moves. No rule violations or
 illegal states were observed in any self-play or evaluation game.
-Figure~\ref{fig:summary} shows the fresh final score and the best training score against
-the heuristic for every strategy, with the untrained baseline and the 50\% line.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\linewidth]{summary_scores.pdf}
-\caption{Fresh final score and best training score against the positional heuristic for
-every strategy, with the untrained baseline (33\%) and the 50\% line.}
-\label{fig:summary}
-\end{figure}
