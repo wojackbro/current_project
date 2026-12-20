@@ -12,11 +12,11 @@ depth cut `L`, a width cut `K`, and an experimented strategy `[L(t), K(t)]`.
 | Item | File |
 |---|---|
 | Experimentation notebook (executed) | `experiment.ipynb` |
-| Complete PDF report (13 pages) | `report/REPORT.pdf` (source: `report/build_report.py`) |
+| Complete PDF report (19 pages) | `report/REPORT.pdf` (LaTeX source: `report/main.tex`, `report/sections/`, `report/refs.bib`) |
 | AI-assistant chat record | `AI_CHAT_LOG.md`, `chat_transcript.txt` |
 | Source code | `othello.py`, `model.py`, `minmax.py`, `training.py`, `experiments.py`, `run_selfplay.py` |
 | Raw results (JSON) and model weights | `results/*.json`, `results/models/*.pt` |
-| Figures used in the report | `figures/*.png` |
+| Figures used in the report | `figures/*.pdf` (vector, built by `report/make_figures.py`; PNG copies from the notebook are also in `figures/`) |
 
 The full message-by-message chat is kept by the Freebuff desktop app; export
 it from the chat panel and attach it with the two chat files above if the
@@ -73,12 +73,16 @@ pip install -r requirements.txt
 python experiments.py --smoke        # quick parallel smoke test (~10 s)
 python experiments.py                # full suite
 
-# Rebuild the PDF report from results/*.json and figures/*.png
-python report/build_report.py
+# Regenerate the five vector figure PDFs from results/*.json
+python report/make_figures.py
+
+# Compile the PDF report from the LaTeX sources (Tectonic = XeTeX + BibTeX;
+# the first run downloads packages)
+cd report && tectonic main.tex && cp main.pdf REPORT.pdf
 ```
 
-The outputs used in the report were produced on an Apple Silicon macOS machine
-(8 logical CPU cores, CPU-only PyTorch 2.16.0, Python 3.11.14, NumPy 2.4.6).
+The outputs used in the report were produced on an Apple M2 Mac with 8 GB of
+memory and 8 CPU cores (CPU-only PyTorch 2.16.0, Python 3.11.14, NumPy 2.4.6).
 
 ## What was fixed relative to the original repository
 

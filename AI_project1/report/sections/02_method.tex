@@ -1,0 +1,230 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Game: Othello \texorpdfstring{$6\times6$}{6x6}}
+\label{sec:game}
+
+Othello (Reversi) is played here on a $6\times6$ board, a smaller version of the standard
+$8\times8$ game. Black ($+1$) moves first and White ($-1$) moves second. A legal move
+places a disc on an empty cell and flips every contiguous line of opponent discs between
+the new disc and another disc of the moving player. If a player has no legal move, the
+turn passes to the opponent. The game ends when neither player has a legal move, so the
+board is full or all remaining empty cells are unplayable. The player with more discs at
+the end wins, and equal counts give a draw. The engine (\texttt{othello.py}) was checked on
+the initial position with the four standard opening moves $(1,2)$, $(2,1)$, $(3,4)$ and
+$(4,3)$. It was also checked on 200 random games, which all terminated. These games lasted
+29 to 32 plies, with a mean of 31.95. Move generation gave a mean of 5.33 legal moves per
+position and a maximum of 16 over 300 random games.
+
+Othello fits this project well. The rules are compact, so the engine is easy to verify.
+The branching factor is small (mean 5.33 legal moves on $6\times6$), so a depth-4 search
+is feasible on a laptop CPU. Outcomes are mostly decisive, so the labels $z$ carry
+information. Positional strength in terms of corners, edges and stable discs is also well
+understood. That gives a meaningful fixed heuristic opponent for evaluation only.
+
+\subsection{Evaluator \texorpdfstring{$H_{\mathrm{true}}$}{Htrue}}
+\label{sec:evaluator}
+
+A state is represented by a 37-dimensional vector. The first 36 entries are the board
+cells in row-major order, with $+1$ for Black, $-1$ for White and $0$ for an empty cell.
+The last entry is the side to move ($+1$ for Black and $-1$ for White).
+
+\texttt{OthelloMLP} (\texttt{model.py}) is a residual multilayer perceptron
+\cite{he2016}. A linear projection maps the 37 inputs to 192 units with ReLU and dropout
+0.1. Two residual blocks follow. Each block applies Linear(192,192), ReLU, Dropout(0.1)
+and Linear(192,192), adds the block input and applies ReLU. An output layer Linear(192,1)
+ends with tanh. The network has 155{,}713 trainable parameters. Dropout is active only
+during training.
+
+The scalar output $v\in[-1,1]$ estimates the final outcome from Black's perspective. A
+value of $+1$ means that Black wins, $-1$ means that White wins and $0$ means a draw. The
+Homework writes two calls, $\mathrm{MinMax}(s,H_{\mathrm{true}},L,K)$ and
+$\mathrm{MinMax}(s,-H_{\mathrm{true}},L,K)$, so that each player maximises a value from
+its own side. This implementation fixes the network to Black's point of view. Black
+maximises $H_{\mathrm{true}}$ and White minimises it. In a zero-sum game, minimising
+$H_{\mathrm{true}}$ is the same as maximising $-H_{\mathrm{true}}$, so the two
+formulations are equivalent. The side to move is part of the input, so one network serves
+both players. Terminal states always return the true outcome $z$ and never
+$H_{\mathrm{true}}$.
+
+\subsection{Predictive MinMax search}
+\label{sec:search}
+
+\texttt{predictive\_minmax(game, model, L, K)} (\texttt{minmax.py}) returns the best move
+and its value for the player to move. At a terminal state it returns the true outcome $z$.
+At depth 0 it returns $H_{\mathrm{true}}(s)$. Otherwise it generates the legal moves. If
+there are more than $K$, it keeps the $K$ children with the best one-ply
+$H_{\mathrm{true}}$ score: highest for Black and lowest for White. It then returns the
+maximum over the children for Black or the minimum for White, with alpha-beta pruning.
+The depth parameter decreases by one at each recursion level. Both cuts act at every node,
+so $L$ bounds the lookahead horizon and $K$ bounds the branching factor. Ordering children
+by the current evaluator makes the width cut and alpha-beta pruning effective.
+Algorithm~\ref{alg:minmax} summarises the procedure.
+
+\begin{algorithm}[htbp]
+\caption{Predictive MinMax with depth cut $L$, width cut $K$ and alpha-beta pruning. The
+root call returns the move whose value is best for the player to move.}
+\label{alg:minmax}
+\begin{algorithmic}[1]
+\Function{MinMax}{$s, H_{\mathrm{true}}, L, K, \alpha, \beta$}
+  \If{$\mathrm{terminal}(s)$}
+    \State \Return $z(s)\in\{-1,0,+1\}$
+  \EndIf
+  \If{$L=0$}
+    \State \Return $H_{\mathrm{true}}(s)$
+  \EndIf
+  \State $M \leftarrow \mathrm{legal\_moves}(s)$
+  \If{$|M|>K$}
+    \State $M \leftarrow$ the $K$ moves with the best one-ply $H_{\mathrm{true}}$ score (highest for Black, lowest for White)
+  \EndIf
+  \If{$\mathrm{player}(s)=\mathrm{Black}$}
+    \State $v \leftarrow -\infty$
+    \ForAll{$m\in M$}
+      \State $v_{\mathrm{child}} \leftarrow \Call{MinMax}{\mathrm{apply}(s,m), H_{\mathrm{true}}, L-1, K, \alpha, \beta}$
+      \State $v \leftarrow \max(v, v_{\mathrm{child}})$
+      \State $\alpha \leftarrow \max(\alpha, v)$
+      \If{$\alpha \ge \beta$}
+        \State \textbf{break}
+      \EndIf
+    \EndFor
+  \Else
+    \State $v \leftarrow +\infty$
+    \ForAll{$m\in M$}
+      \State $v_{\mathrm{child}} \leftarrow \Call{MinMax}{\mathrm{apply}(s,m), H_{\mathrm{true}}, L-1, K, \alpha, \beta}$
+      \State $v \leftarrow \min(v, v_{\mathrm{child}})$
+      \State $\beta \leftarrow \min(\beta, v)$
+      \If{$\beta \le \alpha$}
+        \State \textbf{break}
+      \EndIf
+    \EndFor
+  \EndIf
+  \State \Return $v$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Self-play training loop}
+\label{sec:training}
+
+One training iteration generates $G=20$ complete games with the current
+$H_{\mathrm{true}}$. Both players use Predictive MinMax with the same model: Black
+maximises $H_{\mathrm{true}}$ and White minimises it. With probability $\varepsilon=0.1$
+the player instead makes a uniformly random legal move. This exploration happens only in
+self-play, because evaluation always uses $\varepsilon=0$. When a game ends with outcome
+$z$ from Black's perspective, every visited state $s$ in that game goes into a replay
+buffer with target $y(s)=z$. The buffer holds at most 10{,}000 states and evicts the
+oldest entries first. Then $H_{\mathrm{true}}$ trains for 10 epochs on mini-batches of
+size 64 drawn from the buffer. The loss is the mean squared error
+\begin{equation}
+  \mathrm{MSE}=\frac{1}{n}\sum_{i=1}^{n}\bigl(\hat y_i-z_i\bigr)^2,
+  \label{eq:mse}
+\end{equation}
+where $\hat y_i=H_{\mathrm{true}}(s_i)$ and $z_i\in\{-1,0,+1\}$ is the final outcome. The
+optimiser is Adam \cite{kingma2015} with initial learning rate $10^{-3}$, cosine decay to
+$10^{-5}$ over the 40 iterations, weight decay $10^{-4}$ and gradient-norm clipping at
+1.0. Algorithm~\ref{alg:loop} summarises the loop.
+
+\begin{algorithm}[htbp]
+\caption{The Homework 1 self-bootstrapping loop as implemented in \texttt{training.py}.}
+\label{alg:loop}
+\begin{algorithmic}[1]
+\Require iterations $T=40$, games per iteration $G=20$, schedule $[L(t),K(t)]$, epochs per iteration $E=10$
+\Ensure trained evaluator $H_{\mathrm{true}}$
+\State Initialise $H_{\mathrm{true}}$ and an empty replay buffer $\mathcal{B}$ with capacity 10{,}000
+\For{$t=0,\dots,T-1$}
+  \State $(L,K) \leftarrow [L(t),K(t)]$
+  \For{$g=1,\dots,G$}
+    \State Play a game: at each move use $\mathrm{MinMax}(s,H_{\mathrm{true}},L,K)$, but with probability $\varepsilon=0.1$ play a random legal move
+    \State Let $z\in\{-1,0,+1\}$ be the final outcome from Black's perspective
+    \State Add every visited state $s$ with target $y(s)=z$ to $\mathcal{B}$ (first in, first out)
+  \EndFor
+  \For{$e=1,\dots,E$}
+    \ForAll{mini-batches $\{(s_i,z_i)\}_{i=1}^{n}$ sampled from $\mathcal{B}$}
+      \State Update $H_{\mathrm{true}}$ by one Adam step on the MSE in Eq.~\eqref{eq:mse}
+    \EndFor
+  \EndFor
+\EndFor
+\State \Return $H_{\mathrm{true}}$
+\end{algorithmic}
+\end{algorithm}
+
+This is the algorithm requested by the assignment. The replay buffer and epsilon-greedy
+exploration are standard implementation choices, also used in the Tic-Tac-Toe reference
+report \cite{hw1}. The reported runs use no pre-training on heuristic games, no heuristic
+opponent and no heuristic term in the evaluator. They also use no TD targets and no
+reinforcement learning \cite{sutton2018}. Every state of a game receives the same label
+$z$, including states reached by the opponent. The network must therefore average out the
+noise from early moves that did not decide the game.
+
+\subsection{Strategy \texorpdfstring{$[L(t),K(t)]$}{[L(t),K(t)]}}
+\label{sec:strategy}
+
+The cost of one self-play game depends strongly on both cuts. A micro-benchmark on the
+same machine (single process, untrained model, mean of 12 games) gives 0.031\,s per game
+at $(L=1,K=3)$, 0.093\,s at $(2,4)$, 0.377\,s at $(3,6)$ and 1.328\,s at $(4,8)$. Moving
+from the cheapest budget to the most expensive one multiplies the cost by about 43. At
+the start of training $H_{\mathrm{true}}$ is random, so deeper search mostly expands noise
+and produces little extra information. Shallow narrow search produces games quickly. As
+$H_{\mathrm{true}}$ becomes informative, deeper and wider search produces better moves
+and better training targets. A curriculum that raises the budget over iterations therefore
+matches compute to the current quality of the evaluator.
+
+The proposed strategy is a four-stage step curriculum (Table~\ref{tab:step}). The schedule
+is deterministic and depends only on the iteration $t$. Each stage lasts 10 iterations,
+and $L$ and $K$ grow together, with $K$ kept small in the first two stages. The maximum
+budget is $(L=4,K=8)$, so a full 40-iteration run finishes in minutes on a CPU. The
+schedule figure below plots the six schedules used in the comparison.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Proposed step-curriculum strategy $[L(t),K(t)]$.}
+\label{tab:step}
+\begin{tabular}{@{}r S[table-format=1] S[table-format=1] l@{}}
+\toprule
+Iterations $t$ & \multicolumn{1}{c}{$L(t)$} & \multicolumn{1}{c}{$K(t)$} & Stage purpose \\
+\midrule
+0--9   & 1 & 3 & Cheap data generation while $H_{\mathrm{true}}$ is near random \\
+10--19 & 2 & 4 & Short lookahead once leaf values carry signal \\
+20--29 & 3 & 6 & Deeper tactical search, wider choice of moves \\
+30--39 & 4 & 8 & Final budget for the improved evaluator \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To test whether adaptation helps, we compare four schedules under the same protocol
+(Table~\ref{tab:strategies}). They are the proposed step curriculum, a constant low budget
+$(L=1,K=3)$, a constant medium budget $(L=3,K=6)$ and a linear ramp from (1,3) to (4,8)
+over the 40 iterations. The constant-low budget is the cheapest possible search. The
+constant-medium budget is the one used for evaluation. Two tuning variants move all
+transitions of the step curriculum 4 iterations earlier (transitions at 0, 8, 16 and 26)
+or 4 iterations later (0, 12, 24 and 34). The early variant tests whether faster
+deepening helps, and the late variant tests whether the cheap early phase should last
+longer.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{All strategies compared in the experiment. Main strategies test the value of
+adaptation; tuning variants test the transition times.}
+\label{tab:strategies}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.2cm} l >{\raggedright\arraybackslash}p{8.1cm}@{}}
+\toprule
+Strategy & Group & $L(t)$, $K(t)$ schedule over $t=0,\dots,39$ \\
+\midrule
+Step curriculum (proposed) & main & (1,3) for $t<10$; (2,4) for $10\le t<20$; (3,6) for $20\le t<30$; (4,8) for $t\ge 30$ \\
+Constant low & main & $(L=1,K=3)$ for all $t$ \\
+Constant medium & main & $(L=3,K=6)$ for all $t$ \\
+Linear ramp & main & $L=\mathrm{round}(1+3t/39)$, $K=\mathrm{round}(3+5t/39)$ \\
+Tuning: early step & tuning & (1,3); (2,4) at 8; (3,6) at 16; (4,8) at 26 \\
+Tuning: late step & tuning & (1,3); (2,4) at 12; (3,6) at 24; (4,8) at 34 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{strategy_schedules.pdf}
+\caption*{Search-budget schedules $[L(t),K(t)]$ for the six strategies (solid lines: main
+strategies; dashed lines: tuning variants).}
+\end{figure}

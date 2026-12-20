@@ -1,0 +1,50 @@
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{Problem setting}
+\label{sec:problem}
+
+Classical minimax applies the rule $\mathrm{action}(s)=\mathrm{MinMax}(s,H)$ to decide
+moves in deterministic, two-player, perfect-information games \cite{russell2020}. The
+Homework notes two problems that appear in realistic games \cite{hw1}. The game tree is
+too large for a full-depth search. Also, the leaf evaluator $H$ of a non-terminal position
+is hard to design by hand. The Homework proposes to address both problems together. The
+evaluator becomes adaptive, $H_{\mathrm{true}}$, and the search is cut twice: by a depth
+cut $L$ and by a width cut $K$. The resulting rule is
+$\mathrm{action}(s)=\mathrm{MinMax}(s,H_{\mathrm{true}},L,K)$.
+
+Because $H_{\mathrm{true}}$ predicts the final outcome of a position, search and learning
+form a self-bootstrapping loop. The current $H_{\mathrm{true}}$ plays games against
+itself. Every visited state receives the final outcome $z\in\{-1,0,+1\}$ as a label.
+Supervised regression on these labels improves $H_{\mathrm{true}}$, which then plays
+better self-play games and makes better search decisions. The loop needs no reinforcement
+learning and no training data collected before the run.
+
+\subsection{Objective and contributions}
+\label{sec:objective}
+
+The object of Homework 1 is to implement the Predictive MinMax pipeline from the
+assignment. The project also defines a strategy $[L(t),K(t)]$ that selects $L$ and $K$ at
+iteration $t$ of the training loop. We then run an experiment with that strategy and tune
+it as well as possible. The deliverables are the experimentation notebook, a complete
+PDF report, and the record of the AI-assistant chat.
+
+This report and the notebook that comes with it cover the whole pipeline on
+$6\times6$ Othello. The implementation includes the game engine and a residual multilayer
+perceptron $H_{\mathrm{true}}$ with 155{,}713 parameters. It also includes Predictive
+MinMax with depth cut $L$, width cut $K$ and alpha-beta pruning. The self-play loop trains
+on final outcomes $z$ with supervised learning. The proposed strategy $[L(t),K(t)]$ is a
+four-stage step curriculum.
+It starts with shallow, narrow search ($L=1$, $K=3$) while $H_{\mathrm{true}}$ is still
+random, then moves to $(2,4)$, $(3,6)$ and $(4,8)$ as the evaluator becomes useful. We
+compare it on the same seed with three baselines: constant low search, constant medium
+search and a linear ramp. Two tuning variants move the stage transitions 4 iterations
+earlier or later.
+
+Evaluation uses a fixed protocol that does not depend on the training schedule. The
+trained model plays 30 games against a greedy positional heuristic. It also plays 30 games
+against its own checkpoint from ten iterations earlier, which tests self-improvement. At
+the end it plays 30 games against a random player. Per-iteration diagnostics record the
+loss, the game length and the outcome balance. The report closes with the limits of a
+30-game evaluation and of a single training seed, and with a list of implementation
+problems found and fixed during the review.

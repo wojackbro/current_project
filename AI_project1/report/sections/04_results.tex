@@ -1,0 +1,201 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Main comparison}
+\label{sec:main}
+
+Table~\ref{tab:summary} summarises the six schedules. FinalH is the score in a fresh
+30-game match against the positional heuristic after training. BestH is the best score
+reached during training, with the evaluation iteration in brackets. MeanH is the average
+of the eight evaluation scores. Frozen is the average score against the model's own
+checkpoint from ten iterations earlier. vs Random is the final 30-game score against a
+random player. Time is the run time of that strategy, including training and its internal
+evaluations, measured in parallel workers.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\caption{Summary of all runs. Each trained model is compared with the untrained network
+and with the three baselines under the same evaluation protocol (30 games, alternating
+colours, 4 random opening plies, eval $L=3$, $K=6$). FinalH and vs Random are fresh
+30-game matches after training; BestH is the best in-training evaluation with its
+iteration $t$ in brackets; MeanH is the mean of the eight evaluation points; Frozen is
+the mean against the frozen checkpoint from ten iterations earlier; Time is the run time
+in minutes.}
+\label{tab:summary}
+\begin{tabular}{@{}l S[table-format=3.0] r S[table-format=3.0] S[table-format=3.0] S[table-format=3.0] S[table-format=2.1]@{}}
+\toprule
+Strategy & \multicolumn{1}{c}{\shortstack{FinalH\\(\%)}} & \multicolumn{1}{c}{\shortstack{BestH (\%) \\($t$)}} & \multicolumn{1}{c}{\shortstack{MeanH\\(\%)}} & \multicolumn{1}{c}{\shortstack{Frozen\\(\%)}} & \multicolumn{1}{c}{\shortstack{vs Random\\(\%)}} & \multicolumn{1}{c}{\shortstack{Time\\(min)}} \\
+\midrule
+Step curriculum (proposed) & 48 & 63 (25) & 54 & 58 & 83 & 15.4 \\
+Constant low & 40 & 67 (35) & 54 & 55 & 93 & 5.6 \\
+Constant medium & 48 & 65 (5) & 51 & 52 & 87 & 13.5 \\
+Linear ramp & 62 & 72 (30) & 57 & 59 & 100 & 13.8 \\
+Early step & 50 & 62 (35) & 48 & 51 & 87 & 15.4 \\
+Late step & 72 & 58 (5) & 49 & 62 & 93 & 8.3 \\
+\addlinespace
+Untrained $H_{\mathrm{true}}$ (no training) & 33 & -- & \multicolumn{1}{r}{--} & \multicolumn{1}{r}{--} & 77 & \multicolumn{1}{r}{--} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The untrained network scores 33\% against the heuristic and 77\% against a random player.
+All four trained main schedules improve on both baselines. By mean evaluation score
+(MeanH), the order is linear ramp 57\%, step curriculum 54\%, constant low 54\% and
+constant medium 51\%. By the fresh final 30-game match (FinalH), the order is linear ramp
+62\%, step curriculum 48\%, constant medium 48\% and constant low 40\%. The proposed step
+curriculum has MeanH 54\%, BestH 63\% at iteration 25, FinalH 48\% and Frozen 58\%.
+
+The spread between the best and worst MeanH among the four main schedules is 5.8
+percentage points. A single 30-game score has a sampling standard deviation of about 9
+points, so the fresh FinalH column is visibly noisier than MeanH. The constant-low
+schedule, for example, reached 63\% in its last in-training evaluation but 40\% in the
+fresh match. We therefore base the comparison on MeanH and Frozen and treat single-match
+differences below about 10 points as noise. Table~\ref{tab:curves} lists every evaluation
+point against the heuristic, and Figure~\ref{fig:learning} plots all curves.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Score vs positional heuristic at every evaluation iteration (30 games each; the
+standard deviation of one score near 50\% is about 9 points).}
+\label{tab:curves}
+\begin{tabular}{@{}l *{8}{S[table-format=3.0]}@{}}
+\toprule
+& \multicolumn{8}{c}{Score vs positional heuristic (\%)} \\
+\cmidrule(lr){2-9}
+Strategy & \multicolumn{1}{c}{$t=5$} & \multicolumn{1}{c}{$t=10$} & \multicolumn{1}{c}{$t=15$} & \multicolumn{1}{c}{$t=20$} & \multicolumn{1}{c}{$t=25$} & \multicolumn{1}{c}{$t=30$} & \multicolumn{1}{c}{$t=35$} & \multicolumn{1}{c}{$t=40$} \\
+\midrule
+Step curriculum & 58 & 58 & 38 & 60 & 63 & 58 & 43 & 55 \\
+Constant low & 58 & 58 & 45 & 43 & 52 & 47 & 67 & 63 \\
+Constant medium & 65 & 53 & 48 & 53 & 47 & 47 & 50 & 47 \\
+Linear ramp & 58 & 45 & 48 & 57 & 67 & 72 & 63 & 47 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{learning_curves.pdf}
+\caption{Score against the fixed positional heuristic during training ($L=3$, $K=6$,
+30 games per point). Solid lines mark the main strategies and dashed lines the tuning
+variants, whose transitions are shifted by 4 iterations earlier or later. Dotted
+reference lines mark an even score (50\%) and the untrained network (33\%).}
+\label{fig:learning}
+\end{figure}
+
+\subsection{Learning curves and self-improvement against frozen checkpoints}
+\label{sec:learning}
+
+Figure~\ref{fig:learning} shows the learning curves. Every main strategy is already above
+the untrained baseline at the first evaluation (iteration 5): step curriculum 58\%,
+constant low 58\%, constant medium 65\% and linear ramp 58\%. After that the curves
+oscillate by 10 to 20 points between consecutive evaluations. The proposed step
+curriculum, for example, moves between 38\% and 63\% across its eight evaluations. This
+oscillation fits the sampling noise of 30-game matches and the changing self-play data
+distribution. It is also why we report the eight-point mean.
+
+The self-improvement test against the frozen checkpoint from ten iterations earlier is
+shown in Figure~\ref{fig:frozen}. At iteration 10, where the current model plays its own
+iteration-0 weights, the scores are step curriculum 60\%, constant low 60\%, constant
+medium 63\% and linear ramp 73\%. Averaged over all seven frozen-checkpoint evaluations,
+the scores are step curriculum 58\%, constant low 55\%, constant medium 52\% and linear
+ramp 59\%. The first frozen scores are the largest, as expected, because the model moves
+away from the random initial network quickly. Later frozen scores stay moderately above
+50\%. Their mean ranking is linear ramp 59\%, step curriculum 58\%, constant low 55\% and
+constant medium 52\%.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{frozen_curves.pdf}
+\caption{Self-improvement check: the current model against its frozen checkpoint from ten
+iterations earlier (same evaluation budget, $L=3$, $K=6$). Values above 50\% mean that
+the current model is stronger than its own recent past.}
+\label{fig:frozen}
+\end{figure}
+
+\subsection{Diagnostics of the proposed step-curriculum run}
+\label{sec:diagnostics}
+
+Figure~\ref{fig:diagnostics} shows the training diagnostics of the proposed run. The MSE
+loss starts at 0.439, reaches a minimum of 0.245 at iteration 23 and ends at 0.396 (mean
+of the last five iterations: 0.361). The loss is therefore not monotone. It depends on the
+current buffer and on the self-play positions, which change with $L(t)$, $K(t)$ and the
+improving policy. In this run the loss stays around 0.24 to 0.44, well below the MSE of a
+trivial zero predictor on decisive games, which is 1.0. Its fluctuations do not follow the
+evaluation score one to one. Self-play outcomes over the 800 games are Black wins 53\%,
+draws 5\% and White wins 42\%. The average game length is 31.87 plies, with a range of
+31.4 to 32.0 across iterations. A slight Black advantage is expected on $6\times6$ Othello
+and is similar for all strategies.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{proposed_diagnostics.pdf}
+\caption{Diagnostics of the proposed step-curriculum run. Top left: training MSE loss
+(3-iteration moving average). Top right: self-play outcome counts per iteration (20
+games). Bottom left: average game length. Bottom right: search-budget schedule $L(t)$
+and $K(t)$.}
+\label{fig:diagnostics}
+\end{figure}
+
+\subsection{Tuning the stage transitions}
+\label{sec:tuning}
+
+The two tuning variants use the same four stages as the proposed schedule. They move every
+transition four iterations earlier (0, 8, 16 and 26) or later (0, 12, 24 and 34).
+Table~\ref{tab:tuning} compares them with the balanced proposed schedule, whose
+transitions are at 0, 10, 20 and 30.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Tuning the transition times of the step curriculum. Same stages, same seed, same
+evaluation protocol.}
+\label{tab:tuning}
+\begin{tabular}{@{}l l S[table-format=3.0] S[table-format=3.0] S[table-format=3.0] S[table-format=3.0] S[table-format=2.1]@{}}
+\toprule
+Variant & Transitions & \multicolumn{1}{c}{\shortstack{MeanH\\(\%)}} & \multicolumn{1}{c}{\shortstack{BestH\\(\%)}} & \multicolumn{1}{c}{\shortstack{FinalH\\(\%)}} & \multicolumn{1}{c}{\shortstack{Frozen\\(\%)}} & \multicolumn{1}{c}{\shortstack{Time\\(min)}} \\
+\midrule
+Early step & 0/8/16/26 & 48 & 62 & 50 & 51 & 15.4 \\
+Balanced (proposed) & 0/10/20/30 & 54 & 63 & 48 & 58 & 15.4 \\
+Late step & 0/12/24/34 & 49 & 58 & 72 & 62 & 8.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Moving the transitions earlier gives MeanH 48\% and Frozen 51\%. Moving them later gives
+MeanH 49\% and Frozen 62\%. The balanced proposed schedule gives MeanH 54\% and Frozen
+58\%. Among the three variants, the step curriculum has the highest mean score. The early
+variant starts deep search while the evaluator is still weak. It does show the largest
+first frozen-checkpoint score (85\% at iteration 10), but its average score is the lowest
+of the three (48\%). The three variants have MeanH values of 54\%, 49\% and 48\%, and a
+single evaluation has about 9 points of sampling noise. The tuning result is therefore
+only a weak preference; it does not give a strong ranking.
+
+\subsection{Illustrative self-play game of the trained model}
+\label{sec:sample}
+
+As a qualitative check, the notebook loads the saved weights of the proposed
+step-curriculum model and plays one full self-play game at its final budget ($L=4$, $K=8$,
+no exploration). The first four plies are Black (4,3) with value $-0.108$, White (2,4)
+with $+0.264$, Black (1,2) with $-0.121$ and White (4,2) with $+0.353$. The next two
+plies are Black (2,5) with value $-0.119$ and White (1,1) with $+0.376$, always from
+Black's perspective. The game ends with Black winning 25--11 on a full board after 32
+plies.
+
+The full board trace is in Section 8 of the notebook. The game is a normal, legal
+$6\times6$ Othello game that runs to a full board, like the random games used to check the
+engine. The learned evaluator only orders and chooses moves. No rule violations or
+illegal states were observed in any self-play or evaluation game.
+Figure~\ref{fig:summary} shows the fresh final score and the best training score against
+the heuristic for every strategy, with the untrained baseline and the 50\% line.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{summary_scores.pdf}
+\caption{Fresh final score and best training score against the positional heuristic for
+every strategy, with the untrained baseline (33\%) and the 50\% line.}
+\label{fig:summary}
+\end{figure}

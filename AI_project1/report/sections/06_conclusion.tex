@@ -1,0 +1,37 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We implemented the Homework 1 Predictive MinMax loop on $6\times6$ Othello and used it to
+define and tune a search-budget strategy $[L(t),K(t)]$. $H_{\mathrm{true}}$ is a
+155{,}713-parameter residual MLP trained only on self-play final outcomes. The search is
+minimax with depth cut $L$, width cut $K$ (one-ply top-$K$ move ordering) and alpha-beta
+pruning. We compared a four-stage step curriculum with constant-low, constant-medium and
+linear-ramp baselines, and with early and late transition tuning. All strategies used 40
+iterations $\times$ 20 games, seed 42 and a fixed evaluation protocol. That protocol is 30
+games against a positional heuristic and 30 games against the frozen checkpoint from ten
+iterations earlier, at eval $L=3$, $K=6$.
+
+Self-play bootstrapping works at this scale. From an untrained score of 33\% against the
+heuristic and 77\% against random, all strategies reach 40\%--72\% against the heuristic
+and 83\%--100\% against random in fresh 30-game matches. Every schedule also beats its own
+checkpoint from ten iterations earlier on average, with frozen means of 51\%--62\%. The
+balanced step curriculum is competitive but not dominant. Its MeanH is 54\%, its frozen
+mean 58\% and its fresh final score 48\%. Constant low matches its mean at 2.7 times
+shorter run time, constant medium is slightly worse (51\%), and the linear ramp is best
+on MeanH (57\%) and fresh final (62\%). The transition tuning indicates that early deep
+search does not pay off. Early step is the weakest variant (48\% mean). Late step gives
+the strongest end-of-training signals: frozen mean 62\%, final frozen 77\% and fresh
+final 72\%, in 8.3 min.
+
+For the strategy, the results point to a cheap early self-play stage with small $L$ and
+$K$, and a higher budget later, either as a late step curriculum or as a smooth linear
+ramp. The final schedule should be chosen from frozen-checkpoint results over several
+seeds instead of a single 30-game match. Training loss on noisy final-outcome labels is
+not a reliable progress metric; evaluation matches and matches against frozen checkpoints
+are. The main limitations are the single random seed, the 30-game evaluations (about 9
+points of sampling noise), the small compute budget (800 self-play games per strategy) and
+the single heuristic yardstick. Future work should add multiple seeds, more games,
+board-symmetry augmentation, a transposition table, performance-driven schedules and a
+round-robin evaluation among all trained models. The submitted notebook, this report, the
+source code and the AI chat log satisfy the Homework 1 deliverables and use the student
+details Abid Hossain, Matricola 301811, AICONDA.

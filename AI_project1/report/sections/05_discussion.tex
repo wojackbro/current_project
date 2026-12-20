@@ -1,0 +1,141 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Did the adaptive strategy help?}
+\label{sec:adaptive}
+
+The answer from these runs is mixed. The step curriculum is competitive, but the results
+do not make it a clear winner. It reaches MeanH 54\%, a frozen mean of 58\% and a fresh
+final score of 48\%. It beats the constant-medium baseline on the eight-point mean by 3.1
+points and on the frozen checkpoints by 5.5 points. It also costs more time (15.4 min
+against 13.5 min). It does not beat the constant-low baseline on MeanH, since both reach
+54\%, and constant low is 2.7 times cheaper (5.6 min against 15.4 min). The linear ramp
+has the highest MeanH (57\%) and fresh final score (62\%) of the four main schedules, with
+a comparable frozen mean (59\%).
+
+Deep search does not give an automatic gain here, for two reasons. The evaluation already
+searches with a fixed budget ($L=3$, $K=6$), so differences between strategies measure the
+quality of the learned $H_{\mathrm{true}}$ and not the final search depth. Deeper
+self-play is also much more expensive, about 43 times per game from (1,3) to (4,8). In a
+fixed wall-clock budget it therefore produces far fewer games and fewer gradient steps.
+With 20 games per iteration, the deepest stage adds only 200 games in ten iterations. The
+two cheap stages together produce 400 games in about the same time as one deep stage. The
+constant-low schedule generates all 800 games at the lowest cost and learns an evaluator
+of similar average strength. The step curriculum turns its larger compute budget into
+only a small gain over constant medium.
+
+The tuning runs point the same way. Moving the transitions earlier (early step, with (1,3)
+only for $t<8$) produced the weakest mean and frozen scores (48\% and 51\%). With a
+still-weak network, deep search is expensive and its targets are not better. Moving the
+transitions later (late step, with the deep stage only for $t\ge34$) gave the strongest
+end-of-training signals. These are a frozen mean of 62\%, a final frozen score of 77\% and
+a fresh final score of 72\%, in the shortest adaptive run (8.3 min). Its mean over all
+eight evaluations is lower (49\%), because it stays shallow for the first third of
+training. It therefore trades early evaluation score for a stronger final model. These
+results support keeping early search cheap and increasing $L$ and $K$ only late, or
+increasing them smoothly as the linear ramp does. They do not support spending compute on
+deep search from the beginning.
+
+The rankings need care because of noise. Three of the four main schedules lie within 2.7
+points of each other on MeanH, and a single 30-game match has a standard deviation of
+about 9 points. A different seed or more games could reorder the middle of the table.
+Across the reported runs, the broad pattern is the same: schedules with cheap early search
+learn well, and early deep search does not pay off.
+
+\subsection{Evidence of self-bootstrapping, and what the loss does not say}
+\label{sec:evidence}
+
+Within these limits, the self-bootstrapping loop works. A random network scores 33\%
+against the heuristic. Five iterations, which are 100 self-play games, are enough to reach
+58\% to 65\%. The final models score 40\% to 62\% in the fresh match and 83\% to 100\%
+against random, while the untrained network scores 77\% against random. The
+frozen-checkpoint matches are the cleanest evidence, because the opponent is the model
+itself. At iteration 10 the new models beat their iteration-0 weights with scores of 60\%
+(step curriculum), 60\% (constant low), 63\% (constant medium) and 73\% (linear ramp).
+Later the frozen score averages between 52\% and 59\% for the four main schedules. The
+best final frozen score is 77\% (late step), and constant medium ends at 70\%. Improvement
+is real but slow, and the advantage over the recent past is much smaller than the
+advantage over the random initial network.
+
+The training loss is not a reliable progress meter in this setup. For the proposed run it
+falls from 0.439 to a minimum of 0.245 at iteration 23 and then rises to 0.396 at
+iteration 40, while the evaluation score does not follow the same shape. The other runs
+behave in the same way. Constant low goes from 0.439 to 0.275 to 0.392, and the linear
+ramp goes from 0.439 to 0.276 to 0.405. There are two reasons. Every state of a game
+receives the same final label $z$, so the regression target is noisy because early moves
+rarely decide the game. The distribution of self-play positions also changes with the
+policy and with $L(t)$ and $K(t)$, so the network chases a moving target. The evaluation
+matches against the heuristic and against frozen checkpoints are the right measures of
+progress.
+
+Self-play games stay balanced and realistic. Across the 800 games of each run, Black wins
+between 50\% and 54\%, White wins between 41\% and 47\%, and draws are between 3\% and
+6\%. The average game length is about 31.9 plies in every run. No schedule collapsed into
+one-sided play or short degenerate games.
+
+\subsection{Limitations}
+\label{sec:limitations}
+
+The evidence has clear limits. Each strategy uses one seed and 30 games per evaluation
+point. The sampling standard deviation of a 50\% score is about 0.09, so most pairwise
+differences in Table~\ref{tab:summary} are within noise. The mean of eight evaluation
+points reduces this uncertainty but does not remove it, and we have no confidence
+intervals across seeds.
+
+The compute budget is small for Othello. Each strategy trains on 40 iterations
+$\times$ 20 games, or 800 self-play games, with a 155{,}713-parameter network trained from
+scratch and a maximum budget of $L=4$, $K=8$. The $6\times6$ board has a much larger state
+space than Tic-Tac-Toe (5,478 positions), and labels exist only at the end of the game
+($+1$, $0$ or $-1$). The plateau near 50\%--60\% against a decent positional heuristic is
+what this budget allows. The legacy heuristic-pre-trained variant reached higher numbers
+only because it used 5,000 heuristic games and the heuristic itself as a teacher.
+
+The evaluation uses one fixed yardstick. The positional heuristic is a fixed,
+deterministic opponent. Evaluation therefore measures transfer to that opponent only. The
+frozen-checkpoint matches complement it by testing self-improvement, but there is no
+round-robin between the final models.
+
+The schedule form is also limited. All schedules are deterministic functions of the
+iteration $t$. We did not test performance-driven or uncertainty-driven adaptivity, and
+the stage boundaries (stage length 10 and shift 4) are coarse.
+
+\subsection{Method reflection and relation to other approaches}
+\label{sec:reflection}
+
+Classical minimax with a hand-written evaluator needs domain engineering
+\cite{russell2020}. The learned $H_{\mathrm{true}}$ removes most of it. The only
+hand-written knowledge, the positional weights, is used for evaluation and not inside the
+training loop. AlphaZero-style systems use deep networks with a policy head, a value head
+and Monte Carlo tree search \cite{silver2016,silver2017,silver2018}. This method keeps
+plain minimax with alpha-beta and a small value-only MLP. It uses supervised regression on
+final outcomes instead of reinforcement learning, and it has no policy network or MCTS.
+That is the simpler scheme proposed in the Homework \cite{hw1}. The cost of this
+simplicity is sample inefficiency. The network needs many games to learn what a policy
+head or a heuristic teacher could provide for free. The earlier version of the project
+trained against the heuristic, blended the heuristic into the leaves, used TD targets and
+pre-trained on 5,000 heuristic games. It clearly violates the intended self-bootstrapping
+setup, so it was excluded from this report and replaced by the pure self-play experiments
+above.
+
+For the tuning requirement of the Homework, one practical rule follows from these runs.
+Keep the early phase cheap ($L=1$, $K=3$) and delay the deeper and wider stages, either
+with the late-step variant or with a smooth linear ramp. Choose the final strategy from
+frozen-checkpoint results over several seeds instead of a single 30-game match.
+
+\subsection{Future work}
+\label{sec:future}
+
+\begin{itemize}[leftmargin=1.5em, itemsep=0.25em]
+  \item Run 3--5 seeds per strategy and at least 100 evaluation games. Report the mean
+        with a standard deviation or paired confidence intervals.
+  \item Test performance-driven schedules. Increase $L$ or $K$ only when the
+        frozen-checkpoint score plateaus, or decay $\varepsilon$ during training.
+  \item Add the 8 board symmetries and a transposition table to multiply the effective
+        data and speed up fixed-budget search. Try a policy head or MCTS if more compute
+        is available.
+  \item Evaluate with a round-robin tournament among all final and intermediate models,
+        add several heuristic opponents, and test the learned evaluator on the standard
+        $8\times8$ board.
+  \item Investigate why cheap deep targets do not help more. Compare the distribution of
+        targets and the calibration of $H_{\mathrm{true}}$ at different $(L,K)$.
+\end{itemize}

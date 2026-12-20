@@ -1,0 +1,119 @@
+\appendix
+\setcounter{table}{0}
+\renewcommand{\thetable}{A\arabic{table}}
+
+\phantomsection
+\addcontentsline{toc}{section}{Appendix A. Implementation and reproducibility}
+\section*{Appendix A. Implementation and reproducibility}
+
+The final method is implemented in five Python modules and the executed notebook
+\texttt{experiment.ipynb}. The notebook runs the complete experiment, saves every run as
+JSON in \texttt{results/} and its weights in \texttt{results/models/}, and writes the plot
+images to \texttt{figures/}. The same six-strategy suite can be started from the command
+line with \texttt{python experiments.py}. Table~\ref{tab:files} lists the files.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Files in the \texttt{AI\_project1} folder of the submission.}
+\label{tab:files}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}p{10.2cm}@{}}
+\toprule
+File & Role \\
+\midrule
+\texttt{othello.py} & $6\times6$ Othello engine: legal moves, flips, pass rule, terminal outcome, 37-value features \\
+\texttt{model.py} & \texttt{OthelloMLP} residual evaluator $H_{\mathrm{true}}$ ($37\to192$, 2 residual blocks $\to1$, tanh) \\
+\texttt{minmax.py} & Predictive MinMax: depth cut $L$, width cut $K$ via one-ply ordering, alpha-beta pruning \\
+\texttt{training.py} & Self-play loop, replay buffer, MSE training, evaluation helpers, schedules \\
+\texttt{experiments.py} & Six strategy definitions, shared configuration, parallel runner, JSON and model saving \\
+\texttt{experiment.ipynb} & Executed experimentation notebook (main deliverable) \\
+\texttt{results/*.json} & Per-strategy metrics: evaluation curves, losses, game lengths, outcomes, timings \\
+\texttt{figures/*.pdf} & Vector figures used in this report, regenerated from the JSON results; PNG copies from the notebook are also in \texttt{figures/} \\
+\texttt{report/REPORT.pdf} & This report (compiled from \texttt{report/main.tex}, \texttt{report/sections/*.tex} and \texttt{report/refs.bib}) \\
+\texttt{AI\_CHAT\_LOG.md}, \texttt{chat\_transcript.txt} & Record of the AI assistant chat used (Homework deliverable) \\
+\texttt{experiment\_colab.ipynb}, \texttt{checkpoints/} & Legacy earlier variant and partial old checkpoints (not used in this report) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Use Python 3.11 with numpy, torch, matplotlib (CPU is enough) and a Jupyter kernel. From
+the \texttt{AI\_project1} folder, open \texttt{experiment.ipynb} and run all cells. The
+training cell trains all six strategies with 4 worker processes and 2 Torch threads each.
+On the 8-core test machine the complete suite took about 23 minutes wall time. Every
+individual run is deterministic given seed 42; the only randomness comes from the seed,
+and the number of worker processes does not change any single run. The vector figures
+come from \texttt{python report/make\_figures.py}, which reads \texttt{results/*.json}.
+The PDF report compiles from \texttt{report/main.tex} with Tectonic (XeTeX with BibTeX).
+
+\phantomsection
+\addcontentsline{toc}{section}{Appendix B. Implementation review: problems found and corrections}
+\section*{Appendix B. Implementation review: problems found and corrections}
+
+The original repository (\texttt{AI\_project1}, a clone of
+\texttt{wojackbro/current\_project}) was reviewed before the experiments were run. The
+main problems and the corrections applied are listed below.
+
+\begin{itemize}[leftmargin=1.5em, itemsep=0.3em, topsep=0.3em]
+  \item Evaluation used the EMA copy of the network. \texttt{run\_experiment}
+        evaluated \texttt{ema\_model} ($\tau=0.995$), initialised from the untrained
+        network. After 25 iterations about 88\% of its weights were still the initial
+        random ones, so early and mid-training scores mostly measured the initial
+        network. Fixed: the trained model itself is evaluated by default
+        (\texttt{eval\_use\_ema=False}); an option remains for explicit EMA evaluation.
+  \item Targets did not follow Homework 1 by default. \texttt{use\_td=True} replaced the
+        final outcome $z$ with the model's own prediction at the next state. That is
+        bootstrapping, not the supervised label requested by the assignment, and it makes
+        the loss artificially small. Fixed: \texttt{use\_td=False} is the default, so all
+        reported runs use $y(s)=z$; the legacy checkpoint showed loss $0.084\to0.011$
+        with this option.
+  \item Stochastic and slow evaluation default. \texttt{mc\_dropout\_samples=20} made
+        each evaluation an ensemble of 20 dropout passes. Fixed: the default is 0
+        (standard deterministic $H_{\mathrm{true}}$ evaluation); MC dropout remains
+        optional.
+  \item Checkpoint resume lost the learning-rate schedule. The checkpoint did not store
+        the scheduler state. Fixed: \texttt{scheduler\_state} is saved and restored, with
+        a fallback for older checkpoints.
+  \item Stale and broken main notebook. \texttt{experiment.ipynb} called
+        \texttt{OthelloMLP} with a
+        \texttt{hidden\_sizes=}\allowbreak\texttt{(128,64,}\allowbreak\texttt{32)}
+        argument that no longer exists in the current \texttt{model.py}. Its stored
+        outputs came from an older 15,233-parameter network. Of four planned strategies,
+        only \texttt{Constant(L=3,}\allowbreak\texttt{K=6)} finished,
+        \texttt{Constant-High} was interrupted by \texttt{KeyboardInterrupt} at
+        iteration 10, and the other two never ran. Fixed: the notebook was rewritten and
+        executed end to end with the current code.
+  \item Incomplete legacy checkpoint.
+        \texttt{checkpoints/}\allowbreak\texttt{ConstantL=}\allowbreak\texttt{3K=8.pkl}
+        stops at iteration 18 (19 of 30 iterations). It belongs to the legacy
+        \texttt{experiment\_colab} variant, which trained against the heuristic opponent
+        with heuristic-blended leaves and TD targets, so it is not a Homework 1 result.
+        \texttt{pretrained.pt} comes from 5,000 heuristic-vs-heuristic games.
+  \item Divergent notebook copy. The inline code of \texttt{experiment\_colab.ipynb}
+        differs from the \texttt{.py} modules (cached replay-buffer tensors, width clamp
+        \texttt{max(K,2)}, TD target network, hashed checkpoint names, validation buffer).
+        It is kept only as a legacy file and is clearly marked as not used.
+  \item Hidden dependency on the heuristic opponent. The legacy variant deviates from the
+        self-bootstrapping loop of the assignment: it uses a heuristic opponent, a
+        heuristic weight of 0.3 at leaves and pre-training on heuristic games. The
+        reported experiment uses pure self-play and keeps the positional heuristic only as
+        an evaluation yardstick.
+  \item Pre-training cache ignores new arguments.
+        \texttt{pretrain\_from\_}\allowbreak\texttt{heuristic\_games} returns the stored
+        model immediately when
+        \texttt{checkpoints/}\allowbreak\texttt{pretrained.pt} exists, without retraining.
+        This is harmless for the final method because pre-training is unused, but it can
+        mislead. Documented in \texttt{AGENTS.md}.
+  \item Other notes. The game engine passed the rule checks (initial moves, 200 random
+        games and move generation). The position-weight matrix is duplicated in
+        \texttt{minmax.py} and \texttt{training.py}; this is a maintainability issue only.
+        The folder \texttt{AI\_project1 copy/} is an older prototype with a small 3-layer
+        MLP and results against random only.
+\end{itemize}
+
+\phantomsection
+\addcontentsline{toc}{section}{Appendix C. Use of AI assistants}
+\section*{Appendix C. Use of AI assistants}
+
+The Freebuff desktop coding assistant was used to review and fix the existing code, run
+the experiments, and help prepare the report and the figures. The student checked all
+results and the final wording.

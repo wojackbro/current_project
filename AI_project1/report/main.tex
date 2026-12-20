@@ -1,0 +1,143 @@
+\documentclass[11pt,a4paper]{article}
+
+% Page layout: A4, 2.5 cm margins.
+\usepackage[a4paper,margin=2.5cm]{geometry}
+
+% Fonts: newtx serif text and math (Times-like). amssymb is loaded first to
+% avoid a \Bbbk clash with newtxmath.
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+
+% Tables, figures, numeric alignment and captions.
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{siunitx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+% Lists, header and footer, algorithms, links.
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks,bookmarksnumbered]{hyperref}
+
+\graphicspath{{../figures/}}
+\sisetup{table-number-alignment = right}
+
+% Paragraph spacing.
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setlength{\emergencystretch}{2em}
+
+% Header: short title on the left, author and matricola on the right.
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Adaptive Minimax for Othello}
+\fancyhead[R]{\small Abid Hossain, 301811}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Captions: table captions above, figure captions below.
+\captionsetup{font=small,labelfont=bf}
+\captionsetup[table]{position=top}
+
+\hypersetup{
+  pdftitle={Adaptive Minimax for Othello: Depth Control and a Predictive Evaluation},
+  pdfauthor={Abid Hossain},
+  pdfsubject={Homework 1, Predictive MinMax, Artificial Intelligence 25/26},
+  pdfkeywords={Predictive MinMax, Othello, self-play, minimax, alpha-beta pruning}
+}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% Title page (page 1, no header or footer).
+% ---------------------------------------------------------------------------
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{0.16\textheight}
+{\Huge\bfseries Adaptive Minimax for Othello:\par
+\vspace{0.3em}
+Depth Control and a Predictive Evaluation\par}
+\vspace{1.2cm}
+{\Large Homework 1, Predictive MinMax\par}
+\vspace{0.4cm}
+{\large Course: Artificial Intelligence 25/26\par}
+\vfill
+{\large Abid Hossain, Matricola 301811, AICONDA\par}
+\vspace{0.4cm}
+{\large December 20, 2026\par}
+\vspace{1.2cm}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\setcounter{page}{2}
+
+% ---------------------------------------------------------------------------
+% Abstract (page 2).
+% ---------------------------------------------------------------------------
+\section*{Abstract}
+
+We study the Homework 1 Predictive MinMax pipeline on a $6\times6$ Othello board. The
+evaluator $H_{\mathrm{true}}$ is a residual multilayer perceptron with 155{,}713
+parameters. It trains only on self-play, and each visited state gets the final game
+outcome $z\in\{-1,0,+1\}$ as its target. The search is minimax with a depth cut $L(t)$, a
+width cut $K(t)$ and alpha-beta pruning. We propose a four-stage step curriculum for
+$[L(t),K(t)]$ with (1,3), (2,4), (3,6) and (4,8), and ten iterations per stage. We
+compare it with constant-low, constant-medium and linear-ramp baselines, plus two variants
+that move the stage transitions earlier or later. Every strategy runs for 40 iterations
+of 20 self-play games with seed 42, so each strategy plays 800 games. All trained models
+beat the untrained network (33\% against a greedy positional heuristic and 77\% against
+random) and their own checkpoints from ten iterations earlier. The step curriculum
+reached a mean score of 54\% against the heuristic over eight 30-game evaluations, with a
+best score of 63\%. Its frozen-checkpoint mean was 58\% and its fresh final score was
+48\%. Constant low reached the same MeanH of 54\% with 2.7 times less run time. Constant
+medium reached 51\%, the linear ramp 57\% (fresh final 62\%), the early-step variant 48\%
+and the late-step variant 49\%. The late-step variant had the highest frozen-checkpoint
+mean (62\%) and a fresh final score of 72\%. With one seed and 30 games per evaluation, a
+single score has about 9 points of sampling noise, so these differences do not settle
+which schedule is best. The runs show that self-play bootstrapping works on
+$6\times6$ Othello. They also show that cheap search early in training loses nothing at
+this scale, and that deeper search does not always improve the learned evaluator.
+
+\newpage
+
+% ---------------------------------------------------------------------------
+% Table of contents (page 3).
+% ---------------------------------------------------------------------------
+\begingroup
+\setlength{\parskip}{0pt}
+\tableofcontents
+\endgroup
+\newpage
+
+\input{sections/01_introduction}
+\input{sections/02_method}
+\input{sections/03_setup}
+\input{sections/04_results}
+\input{sections/05_discussion}
+\input{sections/06_conclusion}
+
+% ---------------------------------------------------------------------------
+% References.
+% ---------------------------------------------------------------------------
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliographystyle{unsrt}
+\bibliography{refs}
+
+% ---------------------------------------------------------------------------
+% Appendices.
+% ---------------------------------------------------------------------------
+\clearpage
+\input{sections/07_appendices}
+
+\end{document}

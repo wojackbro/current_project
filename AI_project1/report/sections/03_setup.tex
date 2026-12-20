@@ -1,0 +1,84 @@
+\section{Experimental setup}
+\label{sec:setup}
+
+\subsection{Environment and reproducibility}
+\label{sec:environment}
+
+All experiments ran locally on an Apple M2 Mac with 8\,GB of memory and 8 CPU cores. The
+runs used CPU only, with no GPU. The software stack is Python 3.11.14, PyTorch 2.16.0
+(CPU), NumPy 2.4.6 and Matplotlib 3.11.2. Each strategy is one \texttt{run\_experiment}
+call with seed 42, so all six runs start from the same initial weights. Four strategies
+run in parallel in separate worker processes with 2 Torch threads each. The remaining two
+start when a worker becomes free. The executed notebook \texttt{experiment.ipynb} contains
+the complete experiment and all printed outputs.
+
+\subsection{Training configuration}
+\label{sec:config}
+
+Table~\ref{tab:hparams} lists the training hyperparameters. Every strategy uses the same
+values.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Training hyperparameters used for every strategy.}
+\label{tab:hparams}
+\begin{tabular}{@{}l l@{\hspace{1.2em}}l l@{}}
+\toprule
+Parameter & Value & Parameter & Value \\
+\midrule
+Board & Othello $6\times6$ & Iterations $T$ & 40 \\
+$H_{\mathrm{true}}$ input / output & $37\to1$ (tanh) & Games per iteration $G$ & 20 \\
+Hidden size / blocks & 192 / 2 residual & Replay buffer & 10{,}000 states \\
+Parameters & 155{,}713 & Training epochs per iteration & 10 \\
+Exploration $\varepsilon$ & 0.1 (self-play only) & Batch size & 64 \\
+Optimiser / LR & Adam, $10^{-3}\to10^{-5}$ cosine & Weight decay / clip & $10^{-4}$ / 1.0 \\
+Seed (all strategies) & 42 & Parallel workers & $4\times2$ threads \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluation protocol and metrics}
+\label{sec:protocol}
+
+Evaluation is the same for every strategy and does not depend on the training schedule.
+Every 5 iterations the current model $H_{\mathrm{true}}$ (the trained network, without
+dropout) plays two 30-game matches. The first is against a positional heuristic. The
+opponent is a greedy one-ply player. It chooses the legal move that maximises its weighted
+positional score, using the $6\times6$ weight matrix in Table~\ref{tab:weights}. Corners
+are worth 100, the squares next to corners are penalised ($-20$ and $-50$), edge squares
+are worth 10 and central squares 1. This player is a fixed, moderately strong yardstick.
+It is never used in training or as an input to $H_{\mathrm{true}}$.
+
+The second match is against the model's own weights from ten iterations earlier (the
+frozen checkpoint at $t-10$). Because the training opponent is the model itself, this
+match is the most direct test of self-improvement. Both matches use the fixed search
+budget $L=3$, $K=6$ and $\varepsilon=0$. Colours alternate, so each model plays Black in
+half of the games. Both sides share 4 random opening plies to diversify openings. The
+score is $\text{wins}+0.5\times\text{draws}$, so 0.5 is an even match. After training, the
+final model also plays 30 games against a uniformly random player under the same protocol.
+
+We also record the training MSE loss, the average self-play game length and the
+distribution of self-play outcomes (Black wins, draws and White wins). With 30 games, the
+sampling standard deviation of a score near 0.5 is about 0.09, or 9 percentage points.
+Differences smaller than about 10 points in a single evaluation are treated as noise. The
+mean of the eight evaluation points per run is more stable. We report it together with the
+final and best scores.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Position-weight matrix of the evaluation-only greedy heuristic on the
+$6\times6$ board (Black's perspective).}
+\label{tab:weights}
+\begin{tabular}{@{} *{6}{S[table-format=-3.0]} @{}}
+\toprule
+100 & -20 & 10 & 10 & -20 & 100 \\
+-20 & -50 & -2 & -2 & -50 & -20 \\
+10 & -2 & 1 & 1 & -2 & 10 \\
+10 & -2 & 1 & 1 & -2 & 10 \\
+-20 & -50 & -2 & -2 & -50 & -20 \\
+100 & -20 & 10 & 10 & -20 & 100 \\
+\bottomrule
+\end{tabular}
+\end{table}
