@@ -1,0 +1,103 @@
+AI ASSISTANT CHAT RECORD - Homework 1 (Predictive MinMax, Othello 6x6)
+Student: Abid Hossain | Matricola: 301811 | AICONDA
+Tool: Freebuff desktop coding assistant ("Buffy"), December 20, 2026
+(The full message-by-message transcript is stored in the Freebuff desktop app
+and can be exported from the chat panel. This file is a faithful compact record.)
+
+==========================================================================
+PROMPT 1 (user)
+--------------------------------------------------------------------------
+"for adaptive predictive minmax problem , do you sugges showing chess game or
+othello for the final project. i honestly have no idea about othello."
+
+ASSISTANT (summary)
+- Recommended Othello: simple rules (8x8 in general; ours uses 6x6), small
+  branching factor, clean positional evaluation, exact endgame, fewer draws.
+- Explained the Othello rules briefly (placing discs, flipping trapped lines,
+  pass when no legal move, most discs wins).
+- Said chess is better only if the course requires it or the team already has
+  chess code.
+
+==========================================================================
+PROMPT 2 (user)
+--------------------------------------------------------------------------
+"i already made the othello project before. can you help me find out the
+project in my local machine. the directory of the project. i almost forgot
+where i kept. if you cant find, i uploaded the project files
+https://github.com/wojackbro/current_project/tree/main here. you can clone it.
+the directory where it is kept is "AIProject1" in the main branch. you can try
+to see the entire codebase and review the code and see if anything is wrong.
+let me share with the original question file named "HW2025"
+
+also there is a report probably in the github repository directory but i dont
+know if this is good enough. for reference i can give you sample report of a
+different game "tictactoe". this game was scrapped by the professor as he said
+that this game is not good enough, and othello seems appropriate, so we have to
+either improve the report or make a new report if the report doesnt exist in
+github or my local machine. the instructions of all work should match the
+question book of hw1_2025. and there should be my details
+
+Name: Abid Hossain
+Matricola: 301811
+AICONDA"
+
+Attachments: HW1_2025.pdf (assignment), report (1).pdf (Tic-Tac-Toe report).
+
+ASSISTANT ACTIONS (summary)
+1. Read HW1_2025.pdf: object = implement Predictive MinMax (MinMax with depth
+   cut L, width cut K, MLP H_true) and define/experiment with a strategy
+   [L(t), K(t)]; deliverables = experimentation notebook, complete PDF report,
+   AI chat used; grading adherence 40%, experimentation logic 30%, report 30%.
+2. Read the Tic-Tac-Toe report (scrapped reference; Adaptive-Predictive MinMax
+   with MLP value network and schedule L(t), K(t)).
+3. Local search for the project: old path found in shell history was
+   /Users/abidhossain/AI_project1 (with venv). The folder no longer exists on
+   disk and is not in the Trash. Only HW1_2025.pdf exists in Downloads. The
+   GitHub repo was cloned and contains folders AI_project1 and
+   "AI_project1 copy".
+4. Code review of AI_project1 (othello.py, model.py, minmax.py, training.py,
+   run_selfplay.py, experiment.ipynb, experiment_colab.ipynb, checkpoints):
+   - No report for Othello exists in the repo or locally; attached report is
+     the scrapped Tic-Tac-Toe one.
+   - experiment.ipynb (main) was stale and broken on rerun: model demo used
+     removed argument hidden_sizes=(128,64,32); stored outputs came from an
+     older 15k-parameter MLP; only Constant(L=3,K=6) finished, Constant-High
+     was stopped by a KeyboardInterrupt at iteration 10, other strategies
+     never ran.
+   - checkpoints/ConstantL=3K=8.pkl stops at iteration 18 (19/30 iterations)
+     and belongs to the legacy experiment_colab variant (model vs heuristic,
+     heuristic-blended leaves, TD targets). pretrained.pt comes from 5000
+     heuristic-vs-heuristic games.
+   - experiment_colab.ipynb trains against the heuristic and uses TD targets
+     and heuristic blending (deviates from HW1 pure self-play); its inline
+     code differs from the .py modules (cached replay buffer, width clamp
+     max(K,2), TD target network, hashed checkpoint names, validation buffer).
+   - training.py bugs: run_experiment evaluated the EMA copy of the network
+     (tau=0.995, initialised from untrained weights -> after 25 iterations
+     ~88% of the initial random weights were still in the evaluated model);
+     use_td=True default replaced the HW final-outcome targets z with the
+     model's own predictions; mc_dropout_samples=20 default made evaluation
+     stochastic and ~20x slower; scheduler state was not restored on resume;
+     pretrain_from_heuristic_games silently ignores arguments when the
+     checkpoint file already exists.
+   - "AI_project1 copy" is an older prototype (small 3-layer MLP, 36 inputs,
+     train_with_heuristic=False, eval vs random only; stored results 85-100%
+     vs random, tuning and extended runs).
+5. Fixes applied in repo/AI_project1:
+   - training.py: evaluation now uses the trained model by default (optional
+     eval_use_ema flag); use_td default False; mc_dropout_samples default 0;
+     scheduler state saved/restored in checkpoints; docstring updated.
+   - experiments.py added: six strategies, same seed 42, fixed evaluation
+     protocol, parallel runner (4 workers x 2 threads), JSON + model saving.
+   - experiment.ipynb rewritten and executed end-to-end: engine checks, H_true
+     and search demos, strategies, full experiment (40 iterations x 20 games
+     per strategy; step curriculum (1,3)->(2,4)->(3,6)->(4,8); constant low;
+     constant medium; linear ramp; early/late tuning), plots, summary table,
+     sample self-play game.
+   - AGENTS.md updated; report/ generated (REPORT.pdf) with student details.
+6. Environment used locally: Python 3.11 venv with torch 2.16 CPU, numpy,
+   matplotlib, reportlab, nbclient/ipykernel. Local old venv and project
+   folder are gone; the GitHub clone in the workspace is the working copy.
+
+==========================================================================
+END OF COMPACT RECORD

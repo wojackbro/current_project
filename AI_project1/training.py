@@ -586,6 +586,7 @@ def run_experiment(
     eval_games: int = 30,
     eval_L: int = 3,
     eval_K: int = 6,
+    eval_use_ema: bool = False,
     eval_opening_random_plies: int = 0,
     board_size: int = 6,
     epsilon: float = 0.1,
@@ -608,11 +609,11 @@ def run_experiment(
     checkpoint_dir: Optional[str] = None,
     verbose: bool = True,
     seed: int = 42,
-    use_td: bool = True,
+    use_td: bool = False,
     ema_tau: float = 0.995,
     weight_decay: float = 1e-4,
     clip_grad_norm: Optional[float] = 1.0,
-    mc_dropout_samples: int = 20,
+    mc_dropout_samples: int = 0,
 ) -> Tuple[OthelloMLP, Dict]:
     """
     Full training loop for one strategy.
@@ -637,13 +638,10 @@ def run_experiment(
          (random or heuristic, depending on mode) and (when available)
          vs a frozen checkpoint from `frozen_eval_lag` iters ago.
 
-    New stability techniques:
-      - use_td        : TD(0) targets instead of Monte Carlo (lower variance)
-      - ema_tau        : EMA coef for target network (τ=0.995 smooths eval)
-      - weight_decay   : L2 regularisation prevents overfitting
-      - clip_grad_norm : gradient clipping prevents destructive updates
-      - lr_min         : final LR for cosine annealing schedule
-      - mc_dropout_samples: MC Dropout forward passes during eval
+    The default configuration follows the Homework 1 recipe exactly:
+    pure self-play and Monte-Carlo targets equal to the final game outcome z
+    (use_td=False).  Target networks, TD targets, EMA weights and MC Dropout
+    are optional extras and are disabled by default.
     """
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -689,6 +687,10 @@ def run_experiment(
                 ckpt = pickle.load(f)
             model.load_state_dict(ckpt["model_state"])
             optimizer.load_state_dict(ckpt["optimizer_state"])
+            if "scheduler_state" in ckpt:
+                scheduler.load_state_dict(ckpt["scheduler_state"])
+            else:
+                scheduler.last_epoch = ckpt["iteration"] + 1
             if "ema_state" in ckpt:
                 ema_model.load_state_dict(ckpt["ema_state"])
             buffer = ckpt["buffer"]
@@ -793,8 +795,8 @@ def run_experiment(
         if (t + 1) % eval_every == 0:
             eval_msgs = []
 
-            # Use EMA model for evaluation with MC Dropout
-            eval_model = ema_model
+            # Evaluate the model H_true that was actually trained.
+            eval_model = ema_model if eval_use_ema else model
             old_mc = eval_model.mc_dropout_samples
             eval_model.mc_dropout_samples = mc_dropout_samples
 
@@ -874,6 +876,7 @@ def run_experiment(
                 "iteration": t,
                 "model_state": model.state_dict(),
                 "optimizer_state": optimizer.state_dict(),
+                "scheduler_state": scheduler.state_dict(),
                 "ema_state": ema_model.state_dict(),
                 "buffer": buffer,
                 "metrics": metrics,

@@ -3,3 +3,8 @@ torch
 matplotlib
 tqdm
 notebook
+ipykernel
+nbclient
+nbformat
+reportlab
+pypdf
